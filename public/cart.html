@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shopping Cart - Local Store</title>
+    <link rel="stylesheet" href="style.css">
+
+    <style>
+        .cart-item {
+            background: white;
+            padding: 15px;
+            margin: 15px auto;
+            max-width: 600px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px #ccc;
+        }
+
+        .quantity-controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin: 10px 0;
+        }
+
+        .quantity-controls button {
+            padding: 5px 12px;
+            cursor: pointer;
+        }
+
+        .remove-btn {
+            background: crimson;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            cursor: pointer;
+        }
+
+        #total {
+            text-align: center;
+            margin: 20px;
+        }
+
+        #checkout {
+            display: block;
+            margin: 15px auto;
+            padding: 12px 25px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+    <nav class="navbar">
+        <h2>🛍️ Local Store</h2>
+        <div class="nav-links">
+            <a href="index.html">Home</a>
+            <a href="products.html">Products</a>
+            <a href="cart.html">Cart 🛒</a>
+            <a href="orders.html">My Orders</a>
+            <a href="logout.html">Logout</a>
+        </div>
+    </nav>
+
+    <h1 style="text-align:center;">Shopping Cart</h1>
+
+    <div id="cartItems"></div>
+
+    <h2 id="total">Total: ₹0</h2>
+
+    <button id="checkout" onclick="checkout()">
+        Checkout / Place Order
+    </button>
+
+    <script>
+        let cart = JSON.parse(localStorage.getItem("cart")) || [];
+        let products = [];
+
+        async function displayCart() {
+            const response = await fetch("/api/products");
+            products = await response.json();
+
+            const cartItems = document.getElementById("cartItems");
+            cartItems.innerHTML = "";
+
+            let total = 0;
+
+            if (cart.length === 0) {
+                cartItems.innerHTML = "<h3 style='text-align:center;'>Your cart is empty!</h3>";
+                document.getElementById("total").innerText = "Total: ₹0";
+                return;
+            }
+
+            cart.forEach(item => {
+                const product = products.find(p => p.id === item.id);
+
+                if (!product) return;
+
+                const subtotal = product.price * item.quantity;
+                total += subtotal;
+
+                cartItems.innerHTML += `
+                    <div class="cart-item">
+                        <h3>${product.name}</h3>
+
+                        <p>Price: ₹${product.price}</p>
+
+                        <div class="quantity-controls">
+                            <button onclick="changeQuantity(${item.id}, -1)">−</button>
+
+                            <span>Quantity: ${item.quantity}</span>
+
+                            <button onclick="changeQuantity(${item.id}, 1)">+</button>
+                        </div>
+
+                        <p>Subtotal: ₹${subtotal}</p>
+
+                        <button class="remove-btn"
+                            onclick="removeItem(${item.id})">
+                            Remove
+                        </button>
+                    </div>
+                `;
+            });
+
+            document.getElementById("total").innerText = "Total: ₹" + total;
+        }
+
+        function changeQuantity(id, change) {
+            const item = cart.find(p => p.id === id);
+            const product = products.find(p => p.id === id);
+
+            if (!item || !product) return;
+
+            const newQuantity = item.quantity + change;
+
+            if (newQuantity < 1) {
+                alert("Minimum quantity is 1. Use Remove to delete the product.");
+                return;
+            }
+
+            if (newQuantity > product.stock) {
+                alert("Sorry! Only " + product.stock + " items are available.");
+                return;
+            }
+
+            item.quantity = newQuantity;
+
+            localStorage.setItem("cart", JSON.stringify(cart));
+
+            displayCart();
+        }
+
+        function removeItem(id) {
+            cart = cart.filter(item => item.id !== id);
+
+            localStorage.setItem("cart", JSON.stringify(cart));
+
+            displayCart();
+        }
+
+        async function checkout() {
+            const user = JSON.parse(localStorage.getItem("user"));
+
+            if (!user) {
+                alert("Please login before placing an order!");
+                window.location.href = "login.html";
+                return;
+            }
+
+            if (cart.length === 0) {
+                alert("Your cart is empty!");
+                return;
+            }
+
+            try {
+                const response = await fetch("/api/orders", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        user_id: user.id,
+                        items: cart
+                    })
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    alert(result.message || "Unable to create order.");
+                    return;
+                }
+
+                alert("Order placed successfully! Order ID: " + result.orderId);
+
+                localStorage.removeItem("cart");
+
+                window.location.href = "orders.html";
+
+            } catch (error) {
+                alert("Unable to create order. Please try again.");
+            }
+        }
+
+        displayCart();
+    </script>
+
+</body>
+</html>

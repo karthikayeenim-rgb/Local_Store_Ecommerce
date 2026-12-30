@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Orders - Local Store</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <nav class="navbar">
+        <h2>🛍️ Local Store</h2>
+
+        <div class="nav-links">
+            <a href="index.html">Home</a>
+            <a href="products.html">Products</a>
+            <a href="cart.html">Cart 🛒</a>
+            <a href="orders.html">My Orders</a>
+            <a href="logout.html">Logout</a>
+        </div>
+    </nav>
+
+    <h1 style="text-align:center; margin:30px;">
+        My Orders
+    </h1>
+
+    <div class="cart-container" id="ordersList">
+        Loading orders...
+    </div>
+
+    <footer>
+        <p>© 2026 Local Store. All Rights Reserved.</p>
+    </footer>
+
+    <script>
+        async function loadOrders() {
+            const user = JSON.parse(localStorage.getItem("user"));
+            const container = document.getElementById("ordersList");
+
+            if (!user) {
+                container.innerHTML =
+                    "<p>Please login to view your orders.</p>";
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/orders/${user.id}`);
+                const orders = await response.json();
+
+                if (!response.ok) {
+                    container.innerHTML = orders.message;
+                    return;
+                }
+
+                if (orders.length === 0) {
+                    container.innerHTML = "<p>No orders found.</p>";
+                    return;
+                }
+
+                container.innerHTML = "";
+
+                orders.forEach(order => {
+                    container.innerHTML += `
+                        <div class="cart-item">
+                            <h3>Order ID: ${order.id}</h3>
+                            <p>Total: ₹${order.total_amount}</p>
+                            <p>Status: ${order.status}</p>
+                            <p>Date: ${new Date(order.order_date).toLocaleString()}</p>
+                        </div>
+                    `;
+                });
+
+            } catch (error) {
+                container.innerHTML =
+                    "<p>Unable to load orders.</p>";
+            }
+        }
+
+        loadOrders();
+    </script>
+
+</body>
+</html>
